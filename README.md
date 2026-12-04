@@ -1,12 +1,12 @@
 ## <img src="https://github.com/asaokamasakazu/asaokamasakazu/assets/107730981/996bdfb6-d190-44e4-a53c-d70c780b5df1" alt="slime" width="30" height="30" /> I'm Asaoka Masakazu - @asaokamasakazu
-![Static Badge](https://img.shields.io/badge/work-backend_engineer-lightblue?style=for-the-badge)
+![Static Badge](https://img.shields.io/badge/work-web_engineer-lightblue?style=for-the-badge)
 ![Static Badge](https://img.shields.io/badge/style-remote-blue?style=for-the-badge)
 ![Static Badge](https://img.shields.io/badge/life-vtuber-yellow?style=for-the-badge)
 ![Static Badge](https://img.shields.io/badge/cat-rura-pink?style=for-the-badge)
 
-![Static Badge](https://img.shields.io/badge/rails-running-red?style=for-the-badge)
-![Static Badge](https://img.shields.io/badge/laravel-running-orange?style=for-the-badge)
-![Static Badge](https://img.shields.io/badge/editor-jetbrains-lightgray?style=for-the-badge)
+<!-- ![Static Badge](https://img.shields.io/badge/rails-running-red?style=for-the-badge) -->
+<!-- ![Static Badge](https://img.shields.io/badge/laravel-running-orange?style=for-the-badge) -->
+<!-- ![Static Badge](https://img.shields.io/badge/editor-jetbrains-lightgray?style=for-the-badge) -->
 <!-- ![Static Badge](https://img.shields.io/badge/php-running-blueviolet?style=for-the-badge) -->
 <!-- ![Static Badge](https://img.shields.io/badge/typescript-running-red?style=for-the-badge) -->
 <!-- ![Static Badge](https://img.shields.io/badge/vue-running-yellowgreen?style=for-the-badge) -->
