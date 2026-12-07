@@ -117,14 +117,15 @@ MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
 CSS = f".f{{font-family:{FONT}}}.m{{font-family:{MONO}}}"
 WIDTH = 480
 MIN_HEIGHT = 300
-CHAR_W = 7.22  # advance of a 12px monospace glyph; sizes the typing reveal
+SIZE = 13
+CHAR_W = SIZE * 0.6017  # advance of a monospace glyph at SIZE; places the typing reveal and the iceberg
 
 
 def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def text(x, y, s, size=12, fill=SUB, weight=400, anchor="start", cls="m"):
+def text(x, y, s, size=SIZE, fill=SUB, weight=400, anchor="start", cls="m"):
     style = f"font-size:{size}px;font-weight:{weight}" + (f";text-anchor:{anchor}" if anchor != "start" else "")
     return f'<text class="{cls}" x="{x:g}" y="{y:g}" fill="{fill}" style="{style}">{s}</text>'
 
@@ -168,7 +169,7 @@ def chrome(title, h, p):
     bar = rect(0, 0, WIDTH, 31, "#ffffff", 0, ' opacity=".035"') + line(0, 31.5, WIDTH, 31.5, "#ffffff", 1, ";stroke-opacity:.08")
     under.append(f'<g style="clip-path:url(#{p}card)">{bar}</g>')
     under += [f'<circle cx="{20 + i * 16}" cy="16" r="5" fill="{c}"/>' for i, c in enumerate(("#ff5f57", "#febc2e", "#28c840"))]
-    under.append(text(WIDTH / 2, 20, esc(title), 11, "#9da7b3", anchor="middle", cls="f"))
+    under.append(text(WIDTH / 2, 20, esc(title), SIZE - 1, "#9da7b3", anchor="middle", cls="f"))
     over = f'<rect x=".5" y=".5" width="{WIDTH - 1}" height="{h - 1}" rx="12" fill="none" stroke="url(#{p}rim)" style="stroke-width:1"/>'
     return "".join(under), over
 
@@ -190,14 +191,15 @@ class Terminal:
     def draw(self, p):
         """The card's elements. Ids start with p, so several cards can share one SVG."""
         x, cmd_y, per, t0 = 20, 56, 0.05, 0.3
+        cmd_x = x + 2 * CHAR_W
         n = len(self.command)
         steps = ";".join(f"{i * CHAR_W:.2f}" for i in range(n + 1))
         body = [
-            f'<defs><clipPath id="{p}type"><rect x="{x + 14}" y="{cmd_y - 14}" width="0" height="20">'
+            f'<defs><clipPath id="{p}type"><rect x="{cmd_x - 0.5:.2f}" y="{cmd_y - 14}" width="0" height="20">'
             f'<animate attributeName="width" values="{steps}" dur="{n * per:.2f}s" begin="{t0}s" calcMode="discrete" fill="freeze"/>'
             "</rect></clipPath></defs>",
             text(x, cmd_y, "$", fill=GREEN),
-            f'<g style="clip-path:url(#{p}type)">{text(x + 14.5, cmd_y, esc(self.command), fill=TEXT)}</g>',
+            f'<g style="clip-path:url(#{p}type)">{text(round(cmd_x, 2), cmd_y, esc(self.command), fill=TEXT)}</g>',
         ]
         start = t = t0 + n * per + 0.35
         for i, (els, bars) in enumerate(self.lines):
@@ -262,8 +264,8 @@ def milestones(s):
     for i, (d, tag, desc, head) in enumerate(rows):
         y = y0 + i * step
         t.add(f'<circle cx="24" cy="{y - 4}" r="3.5" fill="{PURPLE if head else RING_FILL}" stroke="{PURPLE}" style="stroke-width:2"/>',
-              text(40, y, d, fill=PURPLE), text(130, y, tag, fill=BLUE, weight=700),
-              text(272, y, desc, fill=TEXT, weight=700 if head else 400))
+              text(40, y, d, fill=PURPLE), text(137, y, tag, fill=BLUE, weight=700),
+              text(290, y, desc, fill=TEXT, weight=700 if head else 400))
     note_y = max(264, last + 22)
     t.add(comment(20, note_y, f"{s.tenure} since joining"))
     t.fit(note_y + 36)
@@ -281,13 +283,18 @@ def monthly(s):
         hot = i == peak
         bw = 300 * v / top
         t.add(text(20, y, f"{yy}-{mm:02d}", fill=TEXT if hot else PURPLE, weight=700 if hot else 400),
-              text(84 + bw + 8, y, fmt(v), fill=TEXT, weight=700 if hot else 400),
-              bars=[(84, y - 9, bw, 10, PURPLE if hot else DIM_PURPLE)])
+              text(88 + bw + 8, y, fmt(v), fill=TEXT, weight=700 if hot else 400),
+              bars=[(88, y - 9, bw, 10, PURPLE if hot else DIM_PURPLE)])
     total = sum(vals)
-    note = f"total {fmt(total)} · avg {total / 12:.0f}/mo"
+    notes = [f"total {fmt(total)} · avg {total / 12:.0f}/mo"]
     if s.prev12_sum:
-        note += f" · {total / s.prev12_sum - 1:+.0%} vs prev 12 mo ({fmt(s.prev12_sum)})"
-    t.add(comment(20, 264, note))
+        notes.append(f"{total / s.prev12_sum - 1:+.0%} vs prev 12 mo ({fmt(s.prev12_sum)})")
+    one_line = " · ".join(notes)
+    # The footer only just fits on one line; once the numbers grow, the comparison wraps and the card grows.
+    lines = [one_line] if 20 + len(f"# {one_line}") * CHAR_W <= WIDTH - 20 else notes
+    for i, note in enumerate(lines):
+        t.add(comment(20, 264 + i * 18, note))
+    t.fit(264 + (len(lines) - 1) * 18 + 36)
     return t
 
 
