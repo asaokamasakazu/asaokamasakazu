@@ -62,13 +62,14 @@ def read_calendar(collections_by_year):
     return days, private
 
 
-def months_back(year, month, n):
+def months_to(year, month, n):
+    """The n months up to and including year-month, oldest first."""
     out = []
     for _ in range(n):
+        out.append((year, month))
         month -= 1
         if month == 0:
             year, month = year - 1, 12
-        out.append((year, month))
     return out[::-1]
 
 
@@ -91,8 +92,8 @@ class Stats:
             self.months[k[:7]] += days[k]
         ym = (self.today.year - joined.year) * 12 + self.today.month - joined.month - (self.today.day < joined.day)
         self.tenure = f"{ym // 12}y {ym % 12}m"
-        # Whole months only, so the chart never ends on a half-filled month.
-        span = months_back(self.today.year, self.today.month, 24)
+        # The current month counts while it is still filling up, so early in a month its bar and the totals run low.
+        span = months_to(self.today.year, self.today.month, 24)
         self.last12 = [(y, m, self.months[f"{y}-{m:02d}"]) for y, m in span[12:]]
         self.prev12_sum = sum(self.months[f"{y}-{m:02d}"] for y, m in span[:12])
 
@@ -274,7 +275,7 @@ def milestones(s):
 
 def monthly(s):
     t = Terminal("~/profile — stats --monthly", "./stats --monthly --last 12",
-                 "Contributions per month over the last twelve full months", 16)
+                 "Contributions per month over the last twelve months, this month included", 16)
     vals = [v for _, _, v in s.last12]
     top = max(vals) or 1
     peak = vals.index(max(vals))
