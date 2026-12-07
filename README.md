@@ -11,17 +11,17 @@
 <!-- ![Static Badge](https://img.shields.io/badge/typescript-running-red?style=for-the-badge) -->
 <!-- ![Static Badge](https://img.shields.io/badge/vue-running-yellowgreen?style=for-the-badge) -->
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Telegram-Animated-Emojis/main/Smileys/Alien.webp" alt="Alien" width="30" height="30" /> Languages and Tools
+## <img src="icons/tools.svg" alt="Terminal" width="32" height="32" /> Languages and Tools
 |★★★|★★|★|
 |---|---|---|
 |[![skill icons](https://skillicons.dev/icons?i=php,laravel,mysql,git,github,githubactions,phpstorm&perline=4&theme=dark)](#)|[![skill icons](https://skillicons.dev/icons?i=ruby,rails,ts,vue,nuxtjs,react,nextjs,nodejs,express,postman&perline=4&theme=dark)](#)|[![skill icons](https://skillicons.dev/icons?i=go,tailwind,aws,docker,nginx,figma,blender,ai,ps,discord&perline=4&theme=dark)](#)|
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Telegram-Animated-Emojis/main/Objects/Television.webp" alt="Television" width="30" height="30" /> My GitHub Stats
+## <img src="icons/stats.svg" alt="Laptop" width="32" height="32" /> My GitHub Stats
 <p>
   <img src="stats/cards.svg" width="100%" alt="GitHub stats: joined date and contributions per year, contribution milestones, contributions per month over the last year, and public versus private contributions" />
 </p>
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Telegram-Animated-Emojis/main/Activity/Video%20Game.webp" alt="Video Game" width="30" height="30" /> My Favorites
+## <img src="icons/favorites.svg" alt="Gamepad" width="32" height="32" /> My Favorites
 ### Game
 - GRAGON QUEST
 - FINAL FANTASY
@@ -38,4 +38,4 @@
 - KSHATRIYA
 - ⅩⅠ GUNDAM
 
-Thanks for visiting! <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Telegram-Animated-Emojis/main/Animals%20and%20Nature/Octopus.webp" alt="Octopus" width="25" height="25" />
+Thanks for visiting! <img src="icons/thanks.svg" alt="Octopus" width="24" height="24" />
