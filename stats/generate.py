@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""Draw the "My GitHub Stats" cards for the profile README.
+
+Reads the contribution calendar from the GitHub GraphQL API and writes four animated SVGs
+(profile, milestones, monthly, visibility). Standard library only, so the workflow needs no setup.
+
+Usage:
+  GITHUB_TOKEN=... python3 stats/generate.py <login> <out_dir>
+  python3 stats/generate.py <login> <out_dir> --calendar saved.json --joined 2022-06-17   # offline
+"""
+
+import argparse
+import collections
+import datetime as dt
+import itertools
+import json
+import os
+import re
+import urllib.request
+from pathlib import Path
+
+# ---------------------------------------------------------------- data
+
+CALENDAR = "restrictedContributionsCount contributionCalendar { weeks { contributionDays { date contributionCount } } }"
+
+
+def graphql(query, token, **variables):
+    req = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=json.dumps({"query": query, "variables": variables}).encode(),
+        headers={"Authorization": f"bearer {token}", "Content-Type": "application/json", "User-Agent": "profile-stats-cards"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as res:
+        body = json.load(res)
+    if body.get("errors"):
+        raise SystemExit(f"GraphQL error: {body['errors']}")
+    return body["data"]
+
+
+def fetch(login, token):
+    user = graphql("query($login: String!) { user(login: $login) { createdAt } }", token, login=login)["user"]
+    joined = dt.date.fromisoformat(user["createdAt"][:10])
+    now = dt.datetime.now(dt.timezone.utc)
+    # One contributionsCollection covers at most a year, so ask for each calendar year under its own alias.
+    parts = []
+    for y in range(joined.year, now.year + 1):
+        end = now.strftime("%Y-%m-%dT%H:%M:%SZ") if y == now.year else f"{y}-12-31T23:59:59Z"
+        parts.append(f'y{y}: contributionsCollection(from: "{y}-01-01T00:00:00Z", to: "{end}") {{ {CALENDAR} }}')
+    data = graphql("query($login: String!) { user(login: $login) { " + " ".join(parts) + " } }", token, login=login)
+    return joined, data["user"]
+
+
+def read_calendar(collections_by_year):
+    days, private = {}, 0
+    for y in collections_by_year.values():
+        # Counts the token cannot see. With the Actions token that is every private contribution,
+        # which is what the visibility card means by "private".
+        private += y["restrictedContributionsCount"]
+        for w in y["contributionCalendar"]["weeks"]:
+            for c in w["contributionDays"]:
+                days[c["date"]] = c["contributionCount"]
+    return days, private
+
+
+def months_back(year, month, n):
+    out = []
+    for _ in range(n):
+        month -= 1
+        if month == 0:
+            year, month = year - 1, 12
+        out.append((year, month))
+    return out[::-1]
+
+
+class Stats:
+    def __init__(self, login, joined, days, private):
+        self.login = login
+        self.joined = joined
+        self.days = days
+        self.keys = sorted(k for k in days if k >= str(joined))
+        self.today = dt.date.fromisoformat(self.keys[-1])
+        self.total = sum(days[k] for k in self.keys)
+        self.private = min(private, self.total)
+        self.public = self.total - self.private
+        self.active = sum(1 for k in self.keys if days[k])
+        self.first_day = next((k for k in self.keys if days[k]), str(self.today))
+        self.years = collections.Counter()
+        self.months = collections.Counter()
+        for k in self.keys:
+            self.years[k[:4]] += days[k]
+            self.months[k[:7]] += days[k]
+        ym = (self.today.year - joined.year) * 12 + self.today.month - joined.month - (self.today.day < joined.day)
+        self.tenure = f"{ym // 12}y {ym % 12}m"
+        # Whole months only, so the chart never ends on a half-filled month.
+        span = months_back(self.today.year, self.today.month, 24)
+        self.last12 = [(y, m, self.months[f"{y}-{m:02d}"]) for y, m in span[12:]]
+        self.prev12_sum = sum(self.months[f"{y}-{m:02d}"] for y, m in span[:12])
+
+    def crossings(self, targets):
+        out, acc, ts = [], 0, list(targets)
+        for k in self.keys:
+            acc += self.days[k]
+            while ts and acc >= ts[0]:
+                out.append((k, ts.pop(0)))
+        return out
+
+
+# ---------------------------------------------------------------- drawing primitives
+
+BG = "#0d1117"
+TEXT, SUB, COMMENT, BORDER = "#e6edf3", "#8b949e", "#8b93a5", "#30363d"
+BLUE, PURPLE, DIM_PURPLE, GREEN = "#58a6ff", "#bc8cff", "#6e40c9", "#3fb950"
+GROUND = [(0, "#1d2229"), (0.55, "#12161c"), (1, BG)]
+RING_FILL = GROUND[1][1]
+FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+CSS = f".f{{font-family:{FONT}}}.m{{font-family:{MONO}}}"
+WIDTH = 480
+MIN_HEIGHT = 300
+CHAR_W = 7.22  # advance of a 12px monospace glyph; sizes the typing reveal
+
+
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def text(x, y, s, size=12, fill=SUB, weight=400, anchor="start", cls="m"):
+    style = f"font-size:{size}px;font-weight:{weight}" + (f";text-anchor:{anchor}" if anchor != "start" else "")
+    return f'<text class="{cls}" x="{x:g}" y="{y:g}" fill="{fill}" style="{style}">{s}</text>'
+
+
+def rect(x, y, w, h, fill, rx=0, extra=""):
+    return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{rx:g}" fill="{fill}"{extra}/>'
+
+
+def line(x1, y1, x2, y2, stroke, width=1, extra=""):
+    return f'<line x1="{x1:g}" y1="{y1:g}" x2="{x2:g}" y2="{y2:g}" stroke="{stroke}" style="stroke-width:{width}{extra}"/>'
+
+
+def comment(x, y, s):
+    return text(x, y, f"# {esc(s)}", fill=COMMENT)
+
+
+def prompt(x, y):
+    cursor = '<animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite"/>'
+    return text(x, y, f'<tspan fill="{GREEN}">$</tspan> <tspan fill="{TEXT}">▌{cursor}</tspan>', fill=TEXT)
+
+
+def stops(items):
+    return "".join(f'<stop offset="{o}" style="stop-color:{c};stop-opacity:{a}"/>' for o, c, a in items)
+
+
+# The light is laid out on a fixed 480x300 frame, so a taller card reads as the same card extended downwards.
+FRAME = 'gradientUnits="userSpaceOnUse" gradientTransform="matrix(480 0 0 300 0 0)"'
+
+
+def chrome(title, h):
+    defs = (
+        "<defs>"
+        f'<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1" {FRAME}>{stops((o, c, 1) for o, c in GROUND)}</linearGradient>'
+        f'<radialGradient id="glow0" cx="1" cy="0" r="0.8" {FRAME}>{stops([(0, "#ffffff", 0.132), (1, "#ffffff", 0)])}</radialGradient>'
+        f'<radialGradient id="glow1" cx="0" cy="1" r="0.6" {FRAME}>{stops([(0, "#ffffff", 0.048), (1, "#ffffff", 0)])}</radialGradient>'
+        f'<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">{stops([(0, "#ffffff", 0.14), (0.5, "#ffffff", 0.04), (1, "#ffffff", 0.3)])}</linearGradient>'
+        f'<clipPath id="card"><rect x=".5" y=".5" width="{WIDTH - 1}" height="{h - 1}" rx="12"/></clipPath>'
+        "</defs>"
+    )
+    under = [defs] + [rect(0.5, 0.5, WIDTH - 1, h - 1, f"url(#{g})", 12) for g in ("bg", "glow0", "glow1")]
+    bar = rect(0, 0, WIDTH, 31, "#ffffff", 0, ' opacity=".035"') + line(0, 31.5, WIDTH, 31.5, "#ffffff", 1, ";stroke-opacity:.08")
+    under.append(f'<g style="clip-path:url(#card)">{bar}</g>')
+    under += [f'<circle cx="{20 + i * 16}" cy="16" r="5" fill="{c}"/>' for i, c in enumerate(("#ff5f57", "#febc2e", "#28c840"))]
+    under.append(text(WIDTH / 2, 20, esc(title), 11, "#9da7b3", anchor="middle", cls="f"))
+    over = f'<rect x=".5" y=".5" width="{WIDTH - 1}" height="{h - 1}" rx="12" fill="none" stroke="url(#rim)" style="stroke-width:1"/>'
+    return "".join(under), over
+
+
+class Terminal:
+    """A terminal window that types one command and then prints its output line by line."""
+
+    def __init__(self, title, command, label, prompt_gap):
+        self.title, self.command, self.label, self.prompt_gap = title, command, label, prompt_gap
+        self.lines = []
+        self.height = MIN_HEIGHT
+
+    def add(self, *els, bars=()):
+        self.lines.append(("".join(els), list(bars)))
+
+    def fit(self, bottom):
+        self.height = max(MIN_HEIGHT, bottom)
+
+    def svg(self):
+        x, cmd_y, per, t0 = 20, 56, 0.05, 0.3
+        n = len(self.command)
+        steps = ";".join(f"{i * CHAR_W:.2f}" for i in range(n + 1))
+        body = [
+            f'<defs><clipPath id="type"><rect x="{x + 14}" y="{cmd_y - 14}" width="0" height="20">'
+            f'<animate attributeName="width" values="{steps}" dur="{n * per:.2f}s" begin="{t0}s" calcMode="discrete" fill="freeze"/>'
+            "</rect></clipPath></defs>",
+            text(x, cmd_y, "$", fill=GREEN),
+            f'<g style="clip-path:url(#type)">{text(x + 14.5, cmd_y, esc(self.command), fill=TEXT)}</g>',
+        ]
+        start = t = t0 + n * per + 0.35
+        for i, (els, bars) in enumerate(self.lines):
+            t = start + i * 0.08
+            grow = "".join(
+                f'<rect x="{bx:g}" y="{by:g}" width="0" height="{bh:g}" rx="1" fill="{c}">'
+                f'<animate attributeName="width" from="0" to="{bw:.1f}" begin="{t:.2f}s" dur="0.45s" fill="freeze"/></rect>'
+                for bx, by, bw, bh, c in bars
+            )
+            body.append(f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/>{els}{grow}</g>')
+        body.append(
+            f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t + 0.5:.2f}s" fill="freeze"/>'
+            f"{prompt(x, self.height - self.prompt_gap)}</g>"
+        )
+        under, over = chrome(self.title, self.height)
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {self.height}" width="{WIDTH}" height="{self.height}" '
+            f'role="img" aria-label="{esc(self.label)}"><style>{CSS}</style>{under}{"".join(body)}{over}</svg>\n'
+        )
+
+
+# ---------------------------------------------------------------- cards
+
+
+def fmt(n):
+    return f"{n:,}"
+
+
+def profile(s):
+    t = Terminal("~/profile — zsh", f"./stats {s.login}",
+                 "Joined date, lifetime contributions, active days and contributions per year", 20)
+    for i, (k, v) in enumerate((("joined", f"{s.joined}  ({s.tenure})"), ("lifetime", f"{fmt(s.total)} contributions"),
+                                ("active", f"{fmt(s.active)} days"))):
+        t.add(text(20, 84 + i * 18, k, fill=BLUE), text(116, 84 + i * 18, v, fill=TEXT))
+    t.add(comment(20, 150, "contributions by year"))
+    top = max(s.years.values()) or 1
+    y = 172
+    for i, year in enumerate(sorted(s.years)):
+        y = 172 + i * 18
+        bw = 250 * s.years[year] / top
+        t.add(text(20, y, year, fill=PURPLE), text(72 + bw + 8, y, fmt(s.years[year]), fill=TEXT),
+              bars=[(72, y - 9, bw, 10, PURPLE if year == str(s.today.year) else DIM_PURPLE)])
+    t.fit(y + 56)
+    return t
+
+
+# Fine steps while the count is small, then every 10k for as long as it keeps growing.
+def milestone_targets(total):
+    return [100, 500, 1000, 2500, 5000, 7500, 10000, 15000] + list(range(20000, total + 10000, 10000))
+
+
+def short(v):
+    return f"{v / 1000:g}k" if v >= 1000 else str(v)
+
+
+def milestones(s):
+    t = Terminal("~/profile — stats --milestones", "./stats --milestones --reverse",
+                 "Contribution milestones printed like a git log", 16)
+    rows = [(s.first_day, "(tag: first)", "first contribution", False)]
+    rows += [(d, f"(tag: {short(v)})", f"{fmt(v)} contributions", False) for d, v in s.crossings(milestone_targets(s.total))]
+    rows.append((str(s.today), "(HEAD -&gt; now)", f"{fmt(s.total)} so far", True))
+    y0, step = 80, 18
+    last = y0 + (len(rows) - 1) * step
+    t.add(line(24, y0 - 4, 24, last - 4, DIM_PURPLE, 1.5))
+    for i, (d, tag, desc, head) in enumerate(rows):
+        y = y0 + i * step
+        t.add(f'<circle cx="24" cy="{y - 4}" r="3.5" fill="{PURPLE if head else RING_FILL}" stroke="{PURPLE}" style="stroke-width:2"/>',
+              text(40, y, d, fill=PURPLE), text(130, y, tag, fill=BLUE, weight=700),
+              text(272, y, desc, fill=TEXT, weight=700 if head else 400))
+    note_y = max(264, last + 22)
+    t.add(comment(20, note_y, f"{s.tenure} since joining"))
+    t.fit(note_y + 36)
+    return t
+
+
+def monthly(s):
+    t = Terminal("~/profile — stats --monthly", "./stats --monthly --last 12",
+                 "Contributions per month over the last twelve full months", 16)
+    vals = [v for _, _, v in s.last12]
+    top = max(vals) or 1
+    peak = vals.index(max(vals))
+    for i, (yy, mm, v) in enumerate(s.last12):
+        y = 80 + i * 15
+        hot = i == peak
+        bw = 300 * v / top
+        t.add(text(20, y, f"{yy}-{mm:02d}", fill=TEXT if hot else PURPLE, weight=700 if hot else 400),
+              text(84 + bw + 8, y, fmt(v), fill=TEXT, weight=700 if hot else 400),
+              bars=[(84, y - 9, bw, 10, PURPLE if hot else DIM_PURPLE)])
+    total = sum(vals)
+    note = f"total {fmt(total)} · avg {total / 12:.0f}/mo"
+    if s.prev12_sum:
+        note += f" · {total / s.prev12_sum - 1:+.0%} vs prev 12 mo ({fmt(s.prev12_sum)})"
+    t.add(comment(20, 264, note))
+    return t
+
+
+ICEBERG = [
+    "      /\\",
+    "     /  \\",
+    "~~~~/    \\~~~~",
+    "   /      \\",
+    "  /        \\",
+    " |          \\",
+    "  \\          |",
+    "   \\        /",
+    "    \\______/",
+]
+WATERLINE_ROW = 2
+
+
+def iceberg_row(r, x0, y):
+    def colour(ch):
+        return BLUE if ch == "~" else PURPLE if r > WATERLINE_ROW else TEXT
+
+    out = []
+    for m in re.finditer(r"\S+", ICEBERG[r]):
+        col = m.start()
+        for c, grp in itertools.groupby(m.group(0), key=colour):
+            seg = "".join(grp)
+            out.append(text(x0 + col * CHAR_W, y, esc(seg), fill=c, weight=700))
+            col += len(seg)
+    return "".join(out)
+
+
+def visibility(s):
+    t = Terminal("~/profile — stats --visibility", "./stats --visibility",
+                 "Public versus private contributions drawn as an ASCII iceberg", 20)
+    pub = s.public / s.total if s.total else 0
+    pri = 1 - pub if s.total else 0
+    for r in range(len(ICEBERG)):
+        els, bars = [iceberg_row(r, 28, 92 + r * 16)], []
+        if r == 0:
+            els += [text(200, 92, "public", fill=BLUE), text(290, 92, fmt(s.public), fill=TEXT, weight=700),
+                    text(460, 92, f"{pub:.1%}", anchor="end")]
+            bars.append((200, 100, max(3, 260 * pub), 8, DIM_PURPLE))
+        if r == WATERLINE_ROW:
+            els.append(line(150, 120, 460, 120, BLUE, 1, ";stroke-dasharray:3 4;opacity:.6"))
+        if r == 4:
+            els += [text(200, 160, "private", fill=BLUE), text(290, 160, fmt(s.private), fill=TEXT, weight=700),
+                    text(460, 160, f"{pri:.1%}", anchor="end")]
+            bars.append((200, 168, 260 * pri, 8, PURPLE))
+        t.add(*els, bars=bars)
+    t.add(comment(20, 254, "most of my work lives below the waterline" if pri > pub else "most of my work is out in the open"))
+    return t
+
+
+# Two cards per row in the README; cards in a row share a height so the grid never steps.
+GRID = [(("profile", profile), ("milestones", milestones)), (("monthly", monthly), ("visibility", visibility))]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("login")
+    ap.add_argument("out_dir", type=Path)
+    ap.add_argument("--calendar", type=Path, help="saved GraphQL response to draw from instead of calling the API")
+    ap.add_argument("--joined", type=dt.date.fromisoformat, help="account creation date, with --calendar")
+    args = ap.parse_args()
+
+    if args.calendar:
+        if not args.joined:
+            ap.error("--calendar needs --joined")
+        data = json.loads(args.calendar.read_text())["data"]
+        joined, by_year = args.joined, next(iter(data.values()))
+        by_year = {k: v for k, v in by_year.items() if isinstance(v, dict) and "contributionCalendar" in v}
+    else:
+        token = os.environ.get("GITHUB_TOKEN") or ap.error("set GITHUB_TOKEN")
+        joined, by_year = fetch(args.login, token)
+    days, private = read_calendar(by_year)
+    s = Stats(args.login, joined, days, private)
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    for row in GRID:
+        cards = [(name, build(s)) for name, build in row]
+        h = max(card.height for _, card in cards)
+        for name, card in cards:
+            card.height = h
+            (args.out_dir / f"{name}.svg").write_text(card.svg())
+    print(f"{s.login}: {fmt(s.total)} contributions up to {s.today}, {fmt(s.private)} private")
+
+
+if __name__ == "__main__":
+    main()

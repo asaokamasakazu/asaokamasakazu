@@ -1,0 +1,52 @@
+name: Update stats cards
+
+on:
+  schedule:
+    # Just after midnight UTC, when the contribution calendar moves on to a new day.
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - stats/generate.py
+      - .github/workflows/stats.yml
+
+permissions: {}
+
+concurrency:
+  group: stats
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Actions token cannot see private repositories, so every private contribution
+      # comes back as restricted, which is the split the visibility card shows.
+      - name: Draw the cards
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LOGIN: ${{ github.repository_owner }}
+        run: python3 stats/generate.py "$LOGIN" stats
+
+      # The HEAD row carries today's date, so this commits once a day. That also keeps the
+      # schedule alive: GitHub turns off scheduled workflows after 60 days without activity.
+      - name: Commit the cards if they changed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git add stats/*.svg
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "bot: update stats cards ($(date -u +%F))"
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${GITHUB_REF_NAME}"
