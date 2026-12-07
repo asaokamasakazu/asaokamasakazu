@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Draw the "My GitHub Stats" cards for the profile README.
 
-Reads the contribution calendar from the GitHub GraphQL API and writes four animated SVGs
-(profile, milestones, monthly, visibility). Standard library only, so the workflow needs no setup.
+Reads the contribution calendar from the GitHub GraphQL API and writes one animated SVG holding four
+cards (profile, milestones, monthly, visibility). Standard library only, so the workflow needs no setup.
 
 Usage:
   GITHUB_TOKEN=... python3 stats/generate.py <login> <out_dir>
@@ -154,22 +154,22 @@ def stops(items):
 FRAME = 'gradientUnits="userSpaceOnUse" gradientTransform="matrix(480 0 0 300 0 0)"'
 
 
-def chrome(title, h):
+def chrome(title, h, p):
     defs = (
         "<defs>"
-        f'<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1" {FRAME}>{stops((o, c, 1) for o, c in GROUND)}</linearGradient>'
-        f'<radialGradient id="glow0" cx="1" cy="0" r="0.8" {FRAME}>{stops([(0, "#ffffff", 0.132), (1, "#ffffff", 0)])}</radialGradient>'
-        f'<radialGradient id="glow1" cx="0" cy="1" r="0.6" {FRAME}>{stops([(0, "#ffffff", 0.048), (1, "#ffffff", 0)])}</radialGradient>'
-        f'<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">{stops([(0, "#ffffff", 0.14), (0.5, "#ffffff", 0.04), (1, "#ffffff", 0.3)])}</linearGradient>'
-        f'<clipPath id="card"><rect x=".5" y=".5" width="{WIDTH - 1}" height="{h - 1}" rx="12"/></clipPath>'
+        f'<linearGradient id="{p}bg" x1="0" y1="0" x2="1" y2="1" {FRAME}>{stops((o, c, 1) for o, c in GROUND)}</linearGradient>'
+        f'<radialGradient id="{p}glow0" cx="1" cy="0" r="0.8" {FRAME}>{stops([(0, "#ffffff", 0.132), (1, "#ffffff", 0)])}</radialGradient>'
+        f'<radialGradient id="{p}glow1" cx="0" cy="1" r="0.6" {FRAME}>{stops([(0, "#ffffff", 0.048), (1, "#ffffff", 0)])}</radialGradient>'
+        f'<linearGradient id="{p}rim" x1="0" y1="0" x2="1" y2="1">{stops([(0, "#ffffff", 0.14), (0.5, "#ffffff", 0.04), (1, "#ffffff", 0.3)])}</linearGradient>'
+        f'<clipPath id="{p}card"><rect x=".5" y=".5" width="{WIDTH - 1}" height="{h - 1}" rx="12"/></clipPath>'
         "</defs>"
     )
-    under = [defs] + [rect(0.5, 0.5, WIDTH - 1, h - 1, f"url(#{g})", 12) for g in ("bg", "glow0", "glow1")]
+    under = [defs] + [rect(0.5, 0.5, WIDTH - 1, h - 1, f"url(#{p}{g})", 12) for g in ("bg", "glow0", "glow1")]
     bar = rect(0, 0, WIDTH, 31, "#ffffff", 0, ' opacity=".035"') + line(0, 31.5, WIDTH, 31.5, "#ffffff", 1, ";stroke-opacity:.08")
-    under.append(f'<g style="clip-path:url(#card)">{bar}</g>')
+    under.append(f'<g style="clip-path:url(#{p}card)">{bar}</g>')
     under += [f'<circle cx="{20 + i * 16}" cy="16" r="5" fill="{c}"/>' for i, c in enumerate(("#ff5f57", "#febc2e", "#28c840"))]
     under.append(text(WIDTH / 2, 20, esc(title), 11, "#9da7b3", anchor="middle", cls="f"))
-    over = f'<rect x=".5" y=".5" width="{WIDTH - 1}" height="{h - 1}" rx="12" fill="none" stroke="url(#rim)" style="stroke-width:1"/>'
+    over = f'<rect x=".5" y=".5" width="{WIDTH - 1}" height="{h - 1}" rx="12" fill="none" stroke="url(#{p}rim)" style="stroke-width:1"/>'
     return "".join(under), over
 
 
@@ -187,16 +187,17 @@ class Terminal:
     def fit(self, bottom):
         self.height = max(MIN_HEIGHT, bottom)
 
-    def svg(self):
+    def draw(self, p):
+        """The card's elements. Ids start with p, so several cards can share one SVG."""
         x, cmd_y, per, t0 = 20, 56, 0.05, 0.3
         n = len(self.command)
         steps = ";".join(f"{i * CHAR_W:.2f}" for i in range(n + 1))
         body = [
-            f'<defs><clipPath id="type"><rect x="{x + 14}" y="{cmd_y - 14}" width="0" height="20">'
+            f'<defs><clipPath id="{p}type"><rect x="{x + 14}" y="{cmd_y - 14}" width="0" height="20">'
             f'<animate attributeName="width" values="{steps}" dur="{n * per:.2f}s" begin="{t0}s" calcMode="discrete" fill="freeze"/>'
             "</rect></clipPath></defs>",
             text(x, cmd_y, "$", fill=GREEN),
-            f'<g style="clip-path:url(#type)">{text(x + 14.5, cmd_y, esc(self.command), fill=TEXT)}</g>',
+            f'<g style="clip-path:url(#{p}type)">{text(x + 14.5, cmd_y, esc(self.command), fill=TEXT)}</g>',
         ]
         start = t = t0 + n * per + 0.35
         for i, (els, bars) in enumerate(self.lines):
@@ -211,11 +212,8 @@ class Terminal:
             f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t + 0.5:.2f}s" fill="freeze"/>'
             f"{prompt(x, self.height - self.prompt_gap)}</g>"
         )
-        under, over = chrome(self.title, self.height)
-        return (
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {self.height}" width="{WIDTH}" height="{self.height}" '
-            f'role="img" aria-label="{esc(self.label)}"><style>{CSS}</style>{under}{"".join(body)}{over}</svg>\n'
-        )
+        under, over = chrome(self.title, self.height, p)
+        return f'{under}{"".join(body)}{over}'
 
 
 # ---------------------------------------------------------------- cards
@@ -343,8 +341,28 @@ def visibility(s):
     return t
 
 
-# Two cards per row in the README; cards in a row share a height so the grid never steps.
-GRID = [(("profile", profile), ("milestones", milestones)), (("monthly", monthly), ("visibility", visibility))]
+GRID = [(profile, milestones), (monthly, visibility)]
+# GitHub strips the README's CSS, so separate images get whatever gaps the text layout leaves.
+# Drawing the grid as one SVG keeps the gaps even.
+GAP = 10
+
+
+def grid(s):
+    placed, labels, y = [], [], 0
+    for r, row in enumerate(GRID):
+        cards = [build(s) for build in row]
+        # Cards in a row share a height so the grid never steps.
+        h = max(card.height for card in cards)
+        for c, card in enumerate(cards):
+            card.height = h
+            labels.append(card.label)
+            placed.append(f'<g transform="translate({c * (WIDTH + GAP)} {y})">{card.draw(f"c{r}{c}-")}</g>')
+        y += h + GAP
+    w, h = len(GRID[0]) * (WIDTH + GAP) - GAP, y - GAP
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
+        f'aria-label="{esc("; ".join(labels))}"><style>{CSS}</style>{"".join(placed)}</svg>\n'
+    )
 
 
 def main():
@@ -368,12 +386,7 @@ def main():
     s = Stats(args.login, joined, days, private)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    for row in GRID:
-        cards = [(name, build(s)) for name, build in row]
-        h = max(card.height for _, card in cards)
-        for name, card in cards:
-            card.height = h
-            (args.out_dir / f"{name}.svg").write_text(card.svg())
+    (args.out_dir / "cards.svg").write_text(grid(s))
     print(f"{s.login}: {fmt(s.total)} contributions up to {s.today}, {fmt(s.private)} private")
 
 

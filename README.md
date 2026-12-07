@@ -18,12 +18,7 @@
 
 ## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Telegram-Animated-Emojis/main/Objects/Television.webp" alt="Television" width="30" height="30" /> My GitHub Stats
 <p>
-  <img src="stats/profile.svg" width="49%" alt="Joined date, lifetime contributions, active days and contributions per year" />
-  <img src="stats/milestones.svg" width="49%" alt="Contribution milestones printed like a git log" />
-</p>
-<p>
-  <img src="stats/monthly.svg" width="49%" alt="Contributions per month over the last twelve full months" />
-  <img src="stats/visibility.svg" width="49%" alt="Public versus private contributions drawn as an ASCII iceberg" />
+  <img src="stats/cards.svg" width="100%" alt="GitHub stats: joined date and contributions per year, contribution milestones, contributions per month over the last year, and public versus private contributions" />
 </p>
 
 ## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Telegram-Animated-Emojis/main/Activity/Video%20Game.webp" alt="Video Game" width="30" height="30" /> My Favorites
