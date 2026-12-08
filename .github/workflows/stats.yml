@@ -43,7 +43,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          git add stats/*.svg
+          # The README carries the cards' size, so it changes when the cards grow a row.
+          git add stats/*.svg README.md
           if git diff --cached --quiet; then
             exit 0
           fi

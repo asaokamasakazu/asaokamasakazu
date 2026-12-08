@@ -349,6 +349,26 @@ def visibility(s):
     return t
 
 
+README = Path(__file__).resolve().parent.parent / "README.md"
+
+
+def size_in_readme(src, svg):
+    """Give the README's <img src=src> the SVG's aspect ratio, so the page keeps its space free before it loads.
+
+    With width="100%" alone the image has no height until it arrives, and everything below it jumps (layout shift).
+    GitHub strips CSS but keeps width and height, adding max-width: 100%; height: auto; max-height: <height>px.
+    Both are doubled so the image still fills columns wider than the SVG, as width="100%" did.
+    """
+    w, h = (float(v) for v in re.search(r'<svg [^>]*?width="([\d.]+)" height="([\d.]+)"', svg).groups())
+    text = README.read_text()
+    new, n = re.subn(rf'(<img src="{re.escape(src)}") width="[^"]*"(?: height="[^"]*")?',
+                     rf'\g<1> width="{2 * w:g}" height="{2 * h:g}"', text)
+    if n != 1:
+        raise SystemExit(f'README.md should have one <img src="{src}" width=...>, found {n}')
+    if new != text:
+        README.write_text(new)
+
+
 GRID = [(profile, milestones), (monthly, visibility)]
 # GitHub strips the README's CSS, so separate images get whatever gaps the text layout leaves.
 # Drawing the grid as one SVG keeps the gaps even.
@@ -394,7 +414,11 @@ def main():
     s = Stats(args.login, joined, days, private)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    (args.out_dir / "cards.svg").write_text(grid(s))
+    out, cards = args.out_dir / "cards.svg", grid(s)
+    out.write_text(cards)
+    # Offline runs into another folder leave the README alone.
+    if out.resolve() == README.parent / "stats/cards.svg":
+        size_in_readme("stats/cards.svg", cards)
     print(f"{s.login}: {fmt(s.total)} contributions up to {s.today}, {fmt(s.private)} private")
 
 

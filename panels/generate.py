@@ -4,11 +4,12 @@
 Both are monochrome retro game windows drawn from the 5x7 font below, so the look does not depend on the viewer's
 fonts. They share one character grid, so letters line up vertically across the two windows. Standard library only.
 
-Usage (after editing the text below, commit the script and the SVGs together):
-  python3 panels/generate.py   # writes panels/about.svg and panels/skills.svg next to this script
+Usage (after editing the text below, commit the script, the SVGs and README.md together):
+  python3 panels/generate.py   # writes panels/about.svg and panels/skills.svg, and their size into README.md
 """
 
 import math
+import re
 from pathlib import Path
 
 NAME_LINE = "I'm Asaoka Masakazu - @asaokamasakazu"
@@ -22,7 +23,7 @@ CATEGORIES = [
     ("Design", ["Figma", "Blender", "Illustrator", "Photoshop", "InDesign"]),
 ]
 
-# Same width as stats/cards.svg, so the panels scale alike at width="100%".
+# Same width as stats/cards.svg, so the panels and the cards scale alike in the README.
 WIDTH = 970
 # Every length below except WIDTH is counted in dots, so changing DOT scales both panels.
 DOT = 1.5
@@ -139,6 +140,26 @@ def svg(h, label, body):
             f'role="img" aria-label="{esc(label)}">{"".join(body)}</svg>\n')
 
 
+README = Path(__file__).resolve().parent.parent / "README.md"
+
+
+def size_in_readme(src, svg):
+    """Give the README's <img src=src> the SVG's aspect ratio, so the page keeps its space free before it loads.
+
+    With width="100%" alone the image has no height until it arrives, and everything below it jumps (layout shift).
+    GitHub strips CSS but keeps width and height, adding max-width: 100%; height: auto; max-height: <height>px.
+    Both are doubled so the image still fills columns wider than the SVG, as width="100%" did.
+    """
+    w, h = (float(v) for v in re.search(r'<svg [^>]*?width="([\d.]+)" height="([\d.]+)"', svg).groups())
+    text = README.read_text()
+    new, n = re.subn(rf'(<img src="{re.escape(src)}") width="[^"]*"(?: height="[^"]*")?',
+                     rf'\g<1> width="{2 * w:g}" height="{2 * h:g}"', text)
+    if n != 1:
+        raise SystemExit(f'README.md should have one <img src="{src}" width=...>, found {n}')
+    if new != text:
+        README.write_text(new)
+
+
 def draw_about():
     badges = [f"{label}: {value}" for label, value in BADGES]
     name_y = INSET_Y
@@ -205,7 +226,9 @@ def draw_skills():
 def main():
     here = Path(__file__).resolve().parent
     for name, draw in [("about.svg", draw_about), ("skills.svg", draw_skills)]:
-        (here / name).write_text(draw())
+        svg_text = draw()
+        (here / name).write_text(svg_text)
+        size_in_readme(f"panels/{name}", svg_text)
         print(f"wrote {here / name}")
 
 
