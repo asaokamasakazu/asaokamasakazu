@@ -2,8 +2,9 @@ name: Update stats cards
 
 on:
   schedule:
-    # Just after midnight UTC, when the contribution calendar moves on to a new day.
-    - cron: "17 0 * * *"
+    # Just after midnight UTC, when the contribution calendar moves on to a new day, and again 12 hours later.
+    # GitHub sometimes drops a scheduled run; the second one keeps the cards at most half a day stale.
+    - cron: "17 0,12 * * *"
   workflow_dispatch:
   push:
     branches: [master]
