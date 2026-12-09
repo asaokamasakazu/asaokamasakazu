@@ -151,11 +151,12 @@ def band(x, y, label):
             + text(x, y, label, BLACK))
 
 
-def cursor(spots):
+def cursor(spots, begin=None):
     """spots are the items' top-left corners, not the ▶'s."""
     values = ";".join(f"{x - LEAD:g} {y:g}" for x, y in spots)
+    start = "" if begin is None else f' begin="{begin:.2f}s"'
     return (f'<g><animateTransform attributeName="transform" type="translate" values="{values}" calcMode="discrete" '
-            f'dur="{len(spots) * STEP:g}s" repeatCount="indefinite"/>{pixels(0, 0, CURSOR, DOT, WHITE)}</g>')
+            f'dur="{len(spots) * STEP:g}s"{start} repeatCount="indefinite"/>{pixels(0, 0, CURSOR, DOT, WHITE)}</g>')
 
 
 def footer(message, y):
@@ -203,6 +204,12 @@ def alt_in_readme(src, svg):
         README.write_text(new)
 
 
+def about_times():
+    """When each About Me badge appears, then its ▼."""
+    first = TYPE_BEGIN + len(NAME_LINE) * TYPE_STEP + PAUSE
+    return [first + k * PAUSE for k in range(len(BADGES) + 1)]
+
+
 def draw_about():
     badges = [f"{label}: {value}" for label, value in BADGES]
     name_y = INSET_Y
@@ -216,34 +223,39 @@ def draw_about():
         f'values="{reveal}" dur="{n * TYPE_STEP:.2f}s" begin="{TYPE_BEGIN:.2f}s" calcMode="discrete" fill="freeze"/></rect></clipPath></defs>',
         f'<g style="clip-path:url(#typed)">{text(INSET_X, name_y, NAME_LINE, WHITE)}</g>',
     ]
-    t, x = TYPE_BEGIN + n * TYPE_STEP + PAUSE, INSET_X
-    for badge in badges:
+    *badge_times, more_at = about_times()
+    x = INSET_X
+    for badge, t in zip(badges, badge_times):
         body.append(appear(t, text(x, badge_y, badge, WHITE)))
-        t += PAUSE
         x += (len(badge) + BADGE_GAP) * ADVANCE
-    body.append(appear(t, more(badge_y)))
+    body.append(appear(more_at, more(badge_y)))
     label = f"About me. {NAME_LINE}. " + " ".join(f"{label}: {value}." for label, value in BADGES)
     return svg(h, label, body)
 
 
-def category_panel(title, noun, groups, starts, row_lines=1, tile=None):
+def category_panel(title, noun, groups, starts, row_lines=1, tile=None, begin=None):
     """starts are the cells the columns begin on, row_lines the rows one row of items takes, and tile(x, y), if
-    given, draws behind the item at (x, y)."""
+    given, draws behind the item at (x, y). With begin, the categories appear one PAUSE apart from then, and the
+    closing message, the ▼ and the ▶ one PAUSE after the last."""
     n = len(starts)
     body, spots, y = [], [], INSET_Y
-    for name, items in groups:
-        body.append(band(INSET_X, y, name))
+    for k, (name, items) in enumerate(groups):
+        group = [band(INSET_X, y, name)]
         for i, item in enumerate(items):
             spot = (INSET_X + starts[i % n] * ADVANCE, y + row_lines * (1 + i // n) * LINE)
             if tile:
-                body.append(tile(*spot))
-            body.append(text(*spot, item, WHITE))
+                group.append(tile(*spot))
+            group.append(text(*spot, item, WHITE))
             spots.append(spot)
+        body.append("".join(group) if begin is None else appear(begin + k * PAUSE, "".join(group)))
         y += (2 + row_lines * math.ceil(len(items) / n)) * LINE  # the band, the items and a blank row
     h = y + 7 * DOT + INSET_Y
     message = f"{sum(len(items) for _, items in groups)} {noun} IN {len(groups)} CATEGORIES."
     label = f"{title}. " + " ".join(f"{name}: {', '.join(items)}." for name, items in groups)
-    return svg(h, label, [box(h), *body, cursor(spots), *footer(message, y)])
+    if begin is None:
+        return svg(h, label, [box(h), *body, cursor(spots), *footer(message, y)])
+    done = begin + len(groups) * PAUSE
+    return svg(h, label, [box(h), *body, appear(done, cursor(spots, done) + "".join(footer(message, y)))])
 
 
 def draw_skills():
@@ -253,7 +265,10 @@ def draw_skills():
     gap = (GRID - sum(widths)) // (n - 1)
     # Two empty cells leave room for the cursor between one column's longest item and the next column.
     assert gap >= 2, f"columns are {(2 - gap) * (n - 1)} cells too wide: shorten the longest names or use fewer columns"
-    return category_panel("Languages and tools", "SKILLS", CATEGORIES, [sum(widths[:c]) + c * gap for c in range(n)])
+    # Fills in one PAUSE after About Me's ▼. The two are separate images, so this only waits as long as About Me takes,
+    # counted from this image's own load.
+    return category_panel("Languages and tools", "SKILLS", CATEGORIES, [sum(widths[:c]) + c * gap for c in range(n)],
+                          begin=about_times()[-1] + PAUSE)
 
 
 def draw_favorites():

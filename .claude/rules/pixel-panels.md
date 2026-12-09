@@ -44,6 +44,8 @@ About Me・Languages and Tools・My Favorites の 3 枚は、`panels/generate.py
 - **Languages and Tools**
   - 列の位置は升単位で決め、余った升を列の間に均等に配る。
   - ▶ のために、列の間は最低 2 升あける。足りないと assert で止まる。
+  - 中身は About Me が出そろってから出る。About Me の ▼ の `PAUSE` 後から、カテゴリ（帯とその項目）が `PAUSE` おきに出て、最後にメッセージと ▼ が出て ▶ が動き出す。
+    - 2 枚は別の画像なのでつながっておらず、それぞれの読み込みから About Me の分だけ待っているだけ。待つ時間は `about_times()` から計算するので、About Me を変えても手で合わせ直す必要はない。
 - **My Favorites**
   - 項目ごとに小窓を描く。
   - 小窓の間隔は、横の間が縦の間（小窓の行どうしの間）以上になる最小の升数から計算する。
@@ -61,5 +63,5 @@ About Me・Languages and Tools・My Favorites の 3 枚は、`panels/generate.py
 3. もう一度流して、差分が出ないことを確かめる。
 4. ブラウザで見た目を確かめる。幅 846px・背景 #0d1117 のページに、README と同じ img を並べる。
    - img には `style="max-width:100%;height:auto;max-height:<height>px"` を付ける（GitHub が足すのと同じ）。
-   - ヘッドレスブラウザのスクリーンショットはアニメーションの始めで撮られるので、About Me が空に見えることがある。
+   - ヘッドレスブラウザのスクリーンショットはアニメーションの始めで撮られるので、About Me と Languages and Tools の中身が空に見えることがある。
 5. スクリプト・SVG・README を同じ commit に入れる。
