@@ -2,9 +2,10 @@ name: Update stats cards
 
 on:
   schedule:
-    # Just after midnight UTC, when the contribution calendar moves on to a new day, and again 12 hours later.
-    # GitHub sometimes drops a scheduled run; the second one keeps the cards at most half a day stale.
-    - cron: "17 0,12 * * *"
+    # Twice a day, clear of the 00:00 UTC hour: every "daily at midnight" schedule fires then, and GitHub
+    # started this one over ten hours late there. The cards move on to the new UTC day at the 03:17 run.
+    # GitHub can still delay or drop a run; the second one keeps the cards at most half a day stale.
+    - cron: "17 3,15 * * *"
   workflow_dispatch:
   push:
     branches: [master]
