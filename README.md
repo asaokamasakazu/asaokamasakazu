@@ -5,7 +5,7 @@
 
 ## <img src="icons/tools.svg" alt="Terminal" width="32" height="36" align="absmiddle" /> Languages and Tools
 <p>
-  <img src="panels/skills.svg" width="1940" height="423" alt="Languages and tools. Languages: PHP, Ruby, TypeScript, Go. Frameworks: Laravel, Ruby on Rails, Vue.js, Nuxt, React, Next.js, Node.js, Express. Infra: MySQL, PostgreSQL, Snowflake, AWS, GCP, Docker, Terraform. Tools: Git, GitHub, GitHub Actions, CircleCI, JetBrains, Warp, TablePlus. Design: Figma, Blender, Illustrator, Photoshop, InDesign." />
+  <img src="panels/skills.svg" width="1940" height="687" alt="Languages and tools. Languages: PHP, Ruby, TypeScript, Go. Frameworks: Laravel, Ruby on Rails, Vue.js, Nuxt, React, Next.js, Node.js, Express. Infra: MySQL, PostgreSQL, Snowflake, AWS, GCP, Docker, Terraform. Tools: Git, GitHub, GitHub Actions, CircleCI, JetBrains, Warp, TablePlus. Design: Figma, Blender, Illustrator, Photoshop, InDesign." />
 </p>
 
 ## <img src="icons/stats.svg" alt="Laptop" width="32" height="36" align="absmiddle" /> My GitHub Stats
@@ -14,20 +14,8 @@
 </p>
 
 ## <img src="icons/favorites.svg" alt="Gamepad" width="32" height="36" align="absmiddle" /> My Favorites
-### Game
-- GRAGON QUEST
-- FINAL FANTASY
-- OCTOPATH TRAVELER
-- NieR:Automata
-- DUNGEON ENCOUNTERS
-- STREET FIGHTER
-- MONSTER HUNTER
-- Slay the Spire
-- Cyberpunk 2077
-
-### Mobile Suit
-- GUNDAM GP02A
-- KSHATRIYA
-- ⅩⅠ GUNDAM
+<p>
+  <img src="panels/favorites.svg" width="1940" height="489" alt="My favorites. Game: Dragon Quest, Final Fantasy, Octopath Traveler, NieR:Automata, Dungeon Encounters, Street Fighter, Monster Hunter, Slay the Spire, Cyberpunk 2077. Mobile Suit: Gundam GP02A, Kshatriya, Xi Gundam." />
+</p>
 
 Thanks for visiting! <img src="icons/thanks.svg" alt="Octopus" width="24" height="27" align="absmiddle" />
