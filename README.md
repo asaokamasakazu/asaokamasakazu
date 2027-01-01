@@ -10,7 +10,7 @@
 
 ## <img src="icons/stats.svg" alt="Laptop" width="32" height="36" align="absmiddle" /> My GitHub Stats
 <p>
-  <img src="stats/cards.svg" width="1940" height="1220" alt="GitHub stats: joined date and contributions per year, contribution milestones, contributions per month over the last year, and public versus private contributions" />
+  <img src="stats/cards.svg" width="1940" height="1256" alt="GitHub stats: joined date and contributions per year, contribution milestones, contributions per month over the last year, and public versus private contributions" />
 </p>
 
 ## <img src="icons/favorites.svg" alt="Gamepad" width="32" height="36" align="absmiddle" /> My Favorites
